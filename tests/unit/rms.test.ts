@@ -12,4 +12,7 @@ describe("computeRms", () => {
     expect(rms).toBeGreaterThan(0.3);
     expect(rms).toBeLessThan(0.4);
   });
+  test("returns 0 for empty buffer (no NaN)", () => {
+    expect(computeRms(new Float32Array(0))).toBe(0);
+  });
 });
