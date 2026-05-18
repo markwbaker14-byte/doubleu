@@ -19,7 +19,7 @@ describe("QuietRoom capacity", () => {
     const res7 = await SELF.fetch("http://example.com/ws?room=quiet", {
       headers: { Upgrade: "websocket" },
     });
-    expect(res7.status).toBe(101);
+    expect(res7.status).toBe(101);  // WS rejection uses 101 + close frame (RFC 6455 §7.4), not 4xx
     const ws7 = res7.webSocket!;
     ws7.accept();
     const closed = await new Promise<{ code: number; reason: string }>((r) => {

@@ -2,15 +2,16 @@ import {
   ROOM_CAPACITY, CLEANUP_INTERVAL_MS, STALE_MS,
   type Occupant, type ServerMessage,
 } from "./types";
+import type { Env } from "./index";
 
 type ConnectionEntry = { ws: WebSocket; occupant: Occupant };
 
 export class QuietRoom {
-  private state: DurableObjectState;
   private connections = new Map<string, ConnectionEntry>();
 
-  constructor(state: DurableObjectState) {
-    this.state = state;
+  constructor(private state: DurableObjectState, private env: Env) {
+    // env is stored for upcoming Tasks 13 (Claude calls) and 16 (KV spend cap).
+    void this.env;
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -69,11 +70,12 @@ export class QuietRoom {
     const now = Date.now();
     for (const [id, { occupant, ws }] of this.connections) {
       if (now - occupant.lastSeenAt > STALE_MS) {
-        try { ws.close(1000, "stale"); } catch { /* ignore */ }
+        // Delete BEFORE close so the close listener's broadcast reflects post-state.
+        // Each evicted socket's close listener broadcasts once; no final broadcast here.
         this.connections.delete(id);
+        try { ws.close(1000, "stale"); } catch { /* ignore */ }
       }
     }
-    this.broadcastOccupants();
     if (this.connections.size > 0) {
       await this.state.storage.setAlarm(Date.now() + CLEANUP_INTERVAL_MS);
     }
