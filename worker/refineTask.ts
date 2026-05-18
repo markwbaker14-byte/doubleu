@@ -35,7 +35,7 @@ export async function handleRefineTask(
   try {
     const rawText = await claude(env, refineTaskPrompt(raw));
     const valid = validateRefinedTask(rawText);
-    await incrementUsage(env, anonId);
+    try { await incrementUsage(env, anonId); } catch { /* don't lose Claude result over a meter miss */ }
     return Response.json({ refinedTask: valid ?? fallback });
   } catch {
     return Response.json({ refinedTask: fallback });

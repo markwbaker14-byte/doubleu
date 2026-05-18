@@ -33,4 +33,18 @@ describe("spend cap", () => {
     const body = await res.json() as { refinedTask: string };
     expect(body.refinedTask).toBe("another one");
   });
+
+  it("header-less requests still hit per-anon cap (no bypass)", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    // Pre-seed the _noid bucket to the limit
+    await env.SPEND_CAP.put(`anon:${today}:_noid`, "20");
+
+    const res = await SELF.fetch("http://example.com/api/refine-task", {
+      method: "POST",
+      // NO x-anon-id header
+      body: JSON.stringify({ rawTask: "anonymous attempt" }),
+    });
+    const body = await res.json() as { refinedTask: string };
+    expect(body.refinedTask).toBe("anonymous attempt"); // fallback to raw
+  });
 });

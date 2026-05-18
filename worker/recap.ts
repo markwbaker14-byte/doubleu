@@ -24,7 +24,7 @@ export async function handleRecap(req: Request, env: Env, deps: RecapDeps = {}):
 
   try {
     const text = await claude(env, recapPrompt(task, minutes));
-    await incrementUsage(env, anonId);
+    try { await incrementUsage(env, anonId); } catch { /* don't lose Claude result over a meter miss */ }
     if (!text || text.length > 200 || /[\n\r{}]/.test(text)) {
       return Response.json({ recap: fallback });
     }
