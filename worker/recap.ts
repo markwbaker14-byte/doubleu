@@ -12,7 +12,7 @@ export async function handleRecap(req: Request, env: Env, deps: RecapDeps = {}):
   let body: { refinedTask?: string; durationSeconds?: number };
   try { body = await req.json(); } catch { return Response.json({ recap: formatRecapFallback(0) }); }
   const task = String(body.refinedTask ?? "").trim().slice(0, 80);
-  const minutes = Math.max(0, Math.round((Number(body.durationSeconds) || 0) / 60));
+  const minutes = Math.max(0, Math.min(1440, Math.round((Number(body.durationSeconds) || 0) / 60)));
   const fallback = formatRecapFallback(minutes);
   try {
     const text = await claude(env, recapPrompt(task, minutes));

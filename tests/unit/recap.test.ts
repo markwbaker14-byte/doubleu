@@ -60,4 +60,17 @@ describe("handleRecap", () => {
     const body = await res.json() as { recap: string };
     expect(body.recap).toMatch(/15 minutes/);
   });
+
+  it("clamps absurd durations to 24h ceiling", async () => {
+    const claude = async () => { throw new Error("boom"); };
+    // Number.MAX_SAFE_INTEGER seconds; without the clamp, formatRecapFallback would
+    // render "Infinity" or a billion-digit number.
+    const res = await handleRecap(
+      makeReq({ refinedTask: "thesis", durationSeconds: Number.MAX_SAFE_INTEGER }),
+      env,
+      { claude }
+    );
+    const body = await res.json() as { recap: string };
+    expect(body.recap).toBe("You sat with it for 1440 minutes. That counted.");
+  });
 });
