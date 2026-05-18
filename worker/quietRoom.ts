@@ -5,6 +5,9 @@ import {
 } from "./types";
 import type { Env } from "./index";
 
+const safeStr = (v: unknown, max: number): string =>
+  (typeof v === "string" ? v : "").slice(0, max);
+
 type ConnectionEntry = { ws: WebSocket; occupant: Occupant };
 
 export class QuietRoom {
@@ -48,10 +51,10 @@ export class QuietRoom {
 
       switch (msg.type) {
         case "ready":
-          entry.occupant.anonId = String(msg.anonId ?? "").slice(0, 64);
-          entry.occupant.displayName = String(msg.displayName ?? "").slice(0, 24);
-          entry.occupant.rawTask = String(msg.rawTask ?? "").slice(0, 200);
-          entry.occupant.refinedTask = String(msg.refinedTask ?? "").slice(0, 80);
+          entry.occupant.anonId = safeStr(msg.anonId, 64);
+          entry.occupant.displayName = safeStr(msg.displayName, 24);
+          entry.occupant.rawTask = safeStr(msg.rawTask, 200);
+          entry.occupant.refinedTask = safeStr(msg.refinedTask, 80);
           this.broadcastOccupants();
           break;
         case "mic":
@@ -88,8 +91,9 @@ export class QuietRoom {
     }
   }
 
-  private relaySignal(fromId: string, msg: { toConnectionId?: string; payload?: unknown }) {
-    const to = this.connections.get(String(msg.toConnectionId));
+  private relaySignal(fromId: string, msg: { toConnectionId?: unknown; payload?: unknown }) {
+    if (typeof msg.toConnectionId !== "string" || !msg.toConnectionId) return;
+    const to = this.connections.get(msg.toConnectionId);
     if (!to) return;
     const out: ServerMessage = {
       type: "signal", fromConnectionId: fromId,
