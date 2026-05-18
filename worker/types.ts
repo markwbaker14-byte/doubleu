@@ -1,6 +1,6 @@
 // Worker doesn't have DOM lib — these types are opaque to the relay logic.
-type RTCSessionDescriptionInit = { type?: "offer" | "answer" | "pranswer" | "rollback"; sdp?: string };
-type RTCIceCandidateInit = { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
+export type RTCSessionDescriptionInit = { type?: "offer" | "answer" | "pranswer" | "rollback"; sdp?: string };
+export type RTCIceCandidateInit = { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
 
 export type Occupant = {
   connectionId: string;

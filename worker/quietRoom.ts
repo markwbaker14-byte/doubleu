@@ -1,6 +1,7 @@
 import {
   ROOM_CAPACITY, CLEANUP_INTERVAL_MS, STALE_MS,
   type Occupant, type ServerMessage,
+  type RTCSessionDescriptionInit, type RTCIceCandidateInit,
 } from "./types";
 import type { Env } from "./index";
 
@@ -38,6 +39,34 @@ export class QuietRoom {
     this.broadcastOccupants();
     this.scheduleCleanup();
 
+    server.addEventListener("message", (event: MessageEvent) => {
+      let msg: any;
+      try { msg = JSON.parse(event.data as string); } catch { return; }
+      const entry = this.connections.get(connectionId);
+      if (!entry) return;
+      entry.occupant.lastSeenAt = Date.now();
+
+      switch (msg.type) {
+        case "ready":
+          entry.occupant.anonId = String(msg.anonId ?? "").slice(0, 64);
+          entry.occupant.displayName = String(msg.displayName ?? "").slice(0, 24);
+          entry.occupant.rawTask = String(msg.rawTask ?? "").slice(0, 200);
+          entry.occupant.refinedTask = String(msg.refinedTask ?? "").slice(0, 80);
+          this.broadcastOccupants();
+          break;
+        case "mic":
+          entry.occupant.micOpen = !!msg.open;
+          this.broadcastOccupants();
+          break;
+        case "leaving":
+          try { server.close(1000, "left"); } catch { /* */ }
+          break;
+        case "signal":
+          this.relaySignal(connectionId, msg);
+          break;
+      }
+    });
+
     server.addEventListener("close", () => {
       this.connections.delete(connectionId);
       this.broadcastOccupants();
@@ -57,6 +86,16 @@ export class QuietRoom {
     for (const { ws } of this.connections.values()) {
       try { ws.send(json); } catch { /* ignore */ }
     }
+  }
+
+  private relaySignal(fromId: string, msg: { toConnectionId?: string; payload?: unknown }) {
+    const to = this.connections.get(String(msg.toConnectionId));
+    if (!to) return;
+    const out: ServerMessage = {
+      type: "signal", fromConnectionId: fromId,
+      payload: msg.payload as RTCSessionDescriptionInit | RTCIceCandidateInit,
+    };
+    try { to.ws.send(JSON.stringify(out)); } catch { /* */ }
   }
 
   private async scheduleCleanup() {
