@@ -1,0 +1,22 @@
+name = "doubleu"
+main = "worker/index.ts"
+compatibility_date = "2026-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "QUIET_ROOM"
+class_name = "QuietRoom"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["QuietRoom"]
+
+[[kv_namespaces]]
+binding = "SPEND_CAP"
+id = "TODO_FILL_AFTER_KV_CREATE"
+
+[vars]
+ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
+
+# Secrets (set via `wrangler secret put`):
+# ANTHROPIC_API_KEY
