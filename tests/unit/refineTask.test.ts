@@ -46,4 +46,11 @@ describe("handleRefineTask — Claude branches", () => {
     const body = await res.json() as { refinedTask: string };
     expect(body.refinedTask.length).toBe(80);
   });
+
+  it("falls back when Claude returns invalid output (braces in response)", async () => {
+    const claude = async () => "Open the doc { type one word }.";
+    const res = await handleRefineTask(makeReq({ rawTask: "write thesis intro" }), env, { claude });
+    const body = await res.json() as { refinedTask: string };
+    expect(body.refinedTask).toBe("write thesis intro");
+  });
 });
