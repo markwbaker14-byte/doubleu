@@ -1,4 +1,5 @@
 import { handleRefineTask } from "./refineTask";
+import { handleRecap } from "./recap";
 
 export interface Env {
   QUIET_ROOM: DurableObjectNamespace;
@@ -18,6 +19,9 @@ export default {
     }
     if (url.pathname === "/api/refine-task" && req.method === "POST") {
       return handleRefineTask(req, env);
+    }
+    if (url.pathname === "/api/recap" && req.method === "POST") {
+      return handleRecap(req, env);
     }
     return new Response("Not found", { status: 404 });
   },

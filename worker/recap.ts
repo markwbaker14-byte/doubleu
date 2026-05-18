@@ -1,0 +1,26 @@
+import { callClaude } from "./claude";
+import { recapPrompt } from "./prompts";
+import { formatRecapFallback } from "./validation";
+import type { Env } from "./index";
+
+export type RecapDeps = {
+  claude?: (env: Env, prompt: string) => Promise<string>;
+};
+
+export async function handleRecap(req: Request, env: Env, deps: RecapDeps = {}): Promise<Response> {
+  const claude = deps.claude ?? callClaude;
+  let body: { refinedTask?: string; durationSeconds?: number };
+  try { body = await req.json(); } catch { return Response.json({ recap: formatRecapFallback(0) }); }
+  const task = String(body.refinedTask ?? "").trim().slice(0, 80);
+  const minutes = Math.max(0, Math.round((Number(body.durationSeconds) || 0) / 60));
+  const fallback = formatRecapFallback(minutes);
+  try {
+    const text = await claude(env, recapPrompt(task, minutes));
+    if (!text || text.length > 200 || /[\n\r{}]/.test(text)) {
+      return Response.json({ recap: fallback });
+    }
+    return Response.json({ recap: text });
+  } catch {
+    return Response.json({ recap: fallback });
+  }
+}
