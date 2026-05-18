@@ -2,10 +2,19 @@ import { describe, expect, it } from "vitest";
 import { handleRefineTask } from "../../worker/refineTask";
 import type { Env } from "../../worker/index";
 
-// Minimal env stub — handler doesn't touch DO/KV bindings on this code path.
+// Minimal env stub — handler doesn't touch DO bindings on this code path.
+// SPEND_CAP needs a working fake so isCapped() can be called without throwing;
+// returning null from get() means "uncapped" so the Claude branches still run.
+const fakeKv = {
+  get: async () => null,
+  put: async () => {},
+  list: async () => ({ keys: [], list_complete: true, cacheStatus: null }),
+  delete: async () => {},
+} as unknown as KVNamespace;
+
 const env = {
   QUIET_ROOM: undefined as never,
-  SPEND_CAP: undefined as never,
+  SPEND_CAP: fakeKv,
   ANTHROPIC_API_KEY: "test-key",
   ANTHROPIC_MODEL: "claude-haiku-4-5-20251001",
 } as unknown as Env;

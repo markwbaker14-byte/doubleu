@@ -1,6 +1,7 @@
 import { callClaude } from "./claude";
 import { refineTaskPrompt } from "./prompts";
 import { validateRefinedTask } from "./validation";
+import { isCapped, incrementUsage } from "./spendCap";
 import type { Env } from "./index";
 
 export interface RefineTaskDeps {
@@ -14,6 +15,7 @@ export async function handleRefineTask(
   deps: RefineTaskDeps = {},
 ): Promise<Response> {
   const claude = deps.claude ?? callClaude;
+  const anonId = req.headers.get("x-anon-id") ?? "";
 
   let body: { rawTask?: string };
   try {
@@ -25,9 +27,15 @@ export async function handleRefineTask(
   if (!raw) return Response.json({ refinedTask: "" });
 
   const fallback = raw.slice(0, 80);
+
+  if (await isCapped(env, anonId)) {
+    return Response.json({ refinedTask: fallback });
+  }
+
   try {
     const rawText = await claude(env, refineTaskPrompt(raw));
     const valid = validateRefinedTask(rawText);
+    await incrementUsage(env, anonId);
     return Response.json({ refinedTask: valid ?? fallback });
   } catch {
     return Response.json({ refinedTask: fallback });

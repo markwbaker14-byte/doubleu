@@ -2,9 +2,18 @@ import { describe, expect, it } from "vitest";
 import { handleRecap } from "../../worker/recap";
 import type { Env } from "../../worker/index";
 
+// Fake KV: get -> null means "uncapped"; put is a no-op. Keeps isCapped()
+// and incrementUsage() callable in unit tests without a real KV binding.
+const fakeKv = {
+  get: async () => null,
+  put: async () => {},
+  list: async () => ({ keys: [], list_complete: true, cacheStatus: null }),
+  delete: async () => {},
+} as unknown as KVNamespace;
+
 const env: Env = {
   QUIET_ROOM: undefined as never,
-  SPEND_CAP: undefined as never,
+  SPEND_CAP: fakeKv,
   ANTHROPIC_API_KEY: "test-key",
   ANTHROPIC_MODEL: "claude-haiku-4-5-20251001",
 };
