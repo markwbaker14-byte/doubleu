@@ -1,3 +1,5 @@
+import { handleRefineTask } from "./refineTask";
+
 export interface Env {
   QUIET_ROOM: DurableObjectNamespace;
   SPEND_CAP: KVNamespace;
@@ -13,6 +15,9 @@ export default {
       const id = env.QUIET_ROOM.idFromName("the-quiet-room");
       const stub = env.QUIET_ROOM.get(id);
       return stub.fetch(req);
+    }
+    if (url.pathname === "/api/refine-task" && req.method === "POST") {
+      return handleRefineTask(req, env);
     }
     return new Response("Not found", { status: 404 });
   },
