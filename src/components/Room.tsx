@@ -3,6 +3,7 @@ import { useRoom } from "../hooks/useRoom";
 import { usePeerAudio } from "../hooks/usePeerAudio";
 import { recap as fetchRecap } from "../lib/api";
 import type { ServerMessage } from "../types";
+import { AmbientWaveform } from "./AmbientWaveform";
 
 type Props = {
   joinPayload: {
@@ -26,11 +27,20 @@ export function Room({ joinPayload, onLeft }: Props) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [startedAt] = useState(Date.now());
   const [muted, setMuted] = useState<Set<string>>(new Set());
+  const [wfTick, setWfTick] = useState(0);
+  void wfTick;
+  const anyMicOpen = room.occupants.some((o) => o.micOpen);
 
   useEffect(() => {
     const id = setInterval(() => setElapsedSec(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     return () => clearInterval(id);
   }, [startedAt]);
+
+  useEffect(() => {
+    if (!anyMicOpen) return;
+    const id = setInterval(() => setWfTick((n) => n + 1), 400);
+    return () => clearInterval(id);
+  }, [anyMicOpen]);
 
   async function handleLeave() {
     const duration = Math.floor((Date.now() - startedAt) / 1000);
@@ -53,6 +63,7 @@ export function Room({ joinPayload, onLeft }: Props) {
         <button onClick={handleLeave}>Leave</button>
       </header>
       <p>{room.occupants.length} sitting · session {mm}:{ss}</p>
+      <AmbientWaveform active={anyMicOpen} />
       {room.occupants.length <= 1 && (
         <p style={{ opacity: 0.7 }}>It's quiet right now. Sit anyway — it still counts.</p>
       )}
