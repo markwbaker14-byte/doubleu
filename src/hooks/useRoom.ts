@@ -12,6 +12,7 @@ type UseRoomReturn = {
   myConnectionId: string | null;
   connected: boolean;
   reconnecting: boolean;
+  fullRoom: boolean;
   send: (msg: ClientMessage) => void;
   leave: () => void;
 };
@@ -22,6 +23,7 @@ export function useRoom(join: JoinPayload, onSignal?: (msg: ServerMessage) => vo
   const [myConnectionId, setMyConnectionId] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [fullRoom, setFullRoom] = useState(false);
   const backoffRef = useRef(1_000);
 
   useEffect(() => {
@@ -60,10 +62,15 @@ export function useRoom(join: JoinPayload, onSignal?: (msg: ServerMessage) => vo
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (e) => {
         if (keepalive !== null) { clearInterval(keepalive); keepalive = null; }
         setConnected(false);
         if (cancelled) return;
+        if (e.code === 1013) {
+          setFullRoom(true);
+          reconnectTimer = setTimeout(() => { setFullRoom(false); open(); }, 15_000);
+          return;
+        }
         setReconnecting(true);
         reconnectTimer = setTimeout(open, backoffRef.current);
         backoffRef.current = Math.min(backoffRef.current * 2, 8_000);
@@ -79,7 +86,7 @@ export function useRoom(join: JoinPayload, onSignal?: (msg: ServerMessage) => vo
   }, [join.anonId, join.displayName, join.refinedTask]);
 
   return {
-    occupants, myConnectionId, connected, reconnecting,
+    occupants, myConnectionId, connected, reconnecting, fullRoom,
     send: (msg) => wsRef.current?.send(JSON.stringify(msg)),
     leave: () => {
       try { wsRef.current?.send(JSON.stringify({ type: "leaving" } satisfies ClientMessage)); } catch { /* */ }

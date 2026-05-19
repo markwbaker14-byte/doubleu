@@ -41,6 +41,10 @@ export function Room({ joinPayload, onLeft }: Props) {
   const mm = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
   const ss = String(elapsedSec % 60).padStart(2, "0");
 
+  if (room.fullRoom) {
+    return <main><p>Quiet Room is full right now. Trying again in 15s…</p></main>;
+  }
+
   return (
     <main>
       <header style={{ display: "flex", justifyContent: "space-between" }}>
