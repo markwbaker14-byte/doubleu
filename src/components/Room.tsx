@@ -25,6 +25,7 @@ export function Room({ joinPayload, onLeft }: Props) {
 
   const [elapsedSec, setElapsedSec] = useState(0);
   const [startedAt] = useState(Date.now());
+  const [muted, setMuted] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const id = setInterval(() => setElapsedSec(Math.floor((Date.now() - startedAt) / 1000)), 1000);
@@ -66,11 +67,21 @@ export function Room({ joinPayload, onLeft }: Props) {
               display: "inline-block",
             }} />
             <div style={{ opacity: 0.7, fontSize: 14 }}>now: {o.refinedTask}</div>
+            {o.connectionId !== room.myConnectionId && (
+              <button onClick={() => setMuted((prev) => {
+                const next = new Set(prev);
+                next.has(o.connectionId) ? next.delete(o.connectionId) : next.add(o.connectionId);
+                return next;
+              })}>
+                {muted.has(o.connectionId) ? "Unmute them (just for me)" : "Mute them (just for me)"}
+              </button>
+            )}
           </li>
         ))}
       </ul>
       {peer.remotes.map((r) => (
         <audio key={r.connectionId} autoPlay
+          muted={muted.has(r.connectionId)}
           ref={(el) => { if (el && el.srcObject !== r.stream) el.srcObject = r.stream; }}
         />
       ))}
