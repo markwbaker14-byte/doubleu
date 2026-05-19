@@ -24,7 +24,13 @@ export async function recap(refinedTask: string, durationSeconds: number, anonId
     const body = await res.json() as { recap: string };
     return body.recap;
   } catch {
-    const minutes = Math.round(durationSeconds / 60);
-    return `You sat with it for ${minutes} minutes. That counted.`;
+    // Mirror worker/validation.ts:formatRecapFallback — pluralize correctly
+    // and floor at 0 so a negative durationSeconds doesn't surface as
+    // "-3 minutes". (Worker also caps at 1440 when reachable; when this
+    // fallback runs the Worker is unreachable, and an oversized number is
+    // harmless prose.)
+    const minutes = Math.max(0, Math.round(durationSeconds / 60));
+    const unit = minutes === 1 ? "minute" : "minutes";
+    return `You sat with it for ${minutes} ${unit}. That counted.`;
   }
 }
