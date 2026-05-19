@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { formatAnchorInLocal } from "../lib/tz";
+import { isWebRtcSupported } from "../lib/webrtc";
 
 export function Landing({ onSit }: { onSit: () => void }) {
+  if (!isWebRtcSupported()) {
+    return (
+      <main>
+        <h1>DoubleU</h1>
+        <p>Your browser can't do audio rooms yet. Try Firefox, Chrome, or Safari 14+.</p>
+      </main>
+    );
+  }
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [occ, setOcc] = useState<number | null>(null);
 
