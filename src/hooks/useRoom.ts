@@ -26,8 +26,10 @@ export function useRoom(join: JoinPayload): UseRoomReturn {
 
   useEffect(() => {
     let cancelled = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
     function open() {
+      if (cancelled) return;
       const ws = new WebSocket(`${WS_BASE}/ws?room=quiet`);
       wsRef.current = ws;
 
@@ -54,7 +56,7 @@ export function useRoom(join: JoinPayload): UseRoomReturn {
         setConnected(false);
         if (cancelled) return;
         setReconnecting(true);
-        setTimeout(open, backoffRef.current);
+        reconnectTimer = setTimeout(open, backoffRef.current);
         backoffRef.current = Math.min(backoffRef.current * 2, 8_000);
       };
     }
@@ -62,6 +64,7 @@ export function useRoom(join: JoinPayload): UseRoomReturn {
     open();
     return () => {
       cancelled = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       try { wsRef.current?.close(1000, "unmount"); } catch { /* */ }
     };
   }, [join.anonId, join.displayName, join.refinedTask]);
