@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPeerConnection } from "../lib/webrtc";
+import { computeRms } from "../lib/rms";
+import { MIC_RMS_THRESHOLD } from "../types";
 import type { ServerMessage } from "../types";
 
 export type RemoteAudio = { connectionId: string; stream: MediaStream };
@@ -8,6 +10,7 @@ export function usePeerAudio(opts: {
   myConnectionId: string | null;
   sendSignal: (toConnectionId: string, payload: any) => void;
   occupants: { connectionId: string }[];
+  onMic?: (open: boolean) => void;
 }) {
   const { myConnectionId, sendSignal, occupants } = opts;
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
@@ -23,6 +26,29 @@ export function usePeerAudio(opts: {
       for (const pc of peersRef.current.values()) {
         for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
       }
+
+      const ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      src.connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+
+      let lastReported = false;
+      let lastChange = 0;
+      const tick = () => {
+        if (!localStreamRef.current) return;
+        analyser.getFloatTimeDomainData(buf);
+        const rms = computeRms(buf);
+        const speaking = rms > MIC_RMS_THRESHOLD;
+        const now = Date.now();
+        if (speaking !== lastReported && now - lastChange > 200) {
+          lastReported = speaking; lastChange = now;
+          opts.onMic?.(speaking);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
     } catch {
       setMicState("denied");
     }

@@ -18,6 +18,7 @@ export function Room({ joinPayload, onLeft }: Props) {
     myConnectionId: room.myConnectionId,
     occupants: room.occupants,
     sendSignal: (toConnectionId, payload) => room.send({ type: "signal", toConnectionId, payload }),
+    onMic: (open) => room.send({ type: "mic", open }),
   });
 
   useEffect(() => { signalHandlerRef.current = peer.handleIncomingSignal; }, [peer.handleIncomingSignal]);
@@ -54,7 +55,12 @@ export function Room({ joinPayload, onLeft }: Props) {
         {room.occupants.map((o) => (
           <li key={o.connectionId} style={{ padding: "12px 0", borderTop: "1px solid var(--rule)" }}>
             <strong>{o.displayName || "—"}</strong>
-            <span style={{ marginLeft: 12, opacity: 0.6 }}>{o.micOpen ? "● speaking" : ""}</span>
+            <span style={{
+              marginLeft: 12,
+              width: 8, height: 8, borderRadius: 4,
+              background: o.micOpen ? "var(--accent)" : "transparent",
+              display: "inline-block",
+            }} />
             <div style={{ opacity: 0.7, fontSize: 14 }}>now: {o.refinedTask}</div>
           </li>
         ))}
