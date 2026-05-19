@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { formatAnchorInLocal } from "../lib/tz";
 import { isWebRtcSupported } from "../lib/webrtc";
 
-export function Landing({ onSit }: { onSit: () => void }) {
+export function Landing({ onSit, onPrivacy }: { onSit: () => void; onPrivacy: () => void }) {
   if (!isWebRtcSupported()) {
     return (
       <main>
@@ -36,6 +36,11 @@ export function Landing({ onSit }: { onSit: () => void }) {
       </ol>
       <p style={{ marginTop: 48, opacity: 0.6 }}>
         We sit together {formatAnchorInLocal(tz)} ({tz}). It might be quiet outside that — sit anyway.
+      </p>
+      <p style={{ marginTop: 24, opacity: 0.5, fontSize: 13 }}>
+        <button onClick={onPrivacy} style={{ background: "transparent", border: "none", color: "inherit", textDecoration: "underline", padding: 0, cursor: "pointer", font: "inherit" }}>
+          Privacy
+        </button>
       </p>
     </main>
   );
