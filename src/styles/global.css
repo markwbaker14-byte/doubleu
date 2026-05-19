@@ -1,0 +1,21 @@
+:root {
+  --bg: #0E1116;
+  --fg: #E8E2D2;
+  --accent: #E8B26A;
+  --rule: rgba(232, 226, 210, 0.12);
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+main { max-width: 720px; margin: 0 auto; padding: 64px 24px; }
+button {
+  background: transparent; color: var(--accent); border: 1px solid var(--accent);
+  padding: 12px 24px; font: inherit; cursor: pointer;
+}
+button:hover { background: var(--accent); color: var(--bg); }
+[role="dialog"] {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: rgba(0,0,0,0.6); padding: 24px;
+}
+[role="dialog"] > * { background: #1A1F26; padding: 32px; max-width: 480px; width: 100%; }
