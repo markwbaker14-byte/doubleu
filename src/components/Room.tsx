@@ -1,11 +1,54 @@
-type JoinPayload = { displayName: string; anonId: string; rawTask: string; refinedTask: string };
+import { useEffect, useState } from "react";
+import { useRoom } from "../hooks/useRoom";
+import { recap as fetchRecap } from "../lib/api";
 
-export function Room({ joinPayload, onLeft }: { joinPayload: JoinPayload; onLeft: (recap: string) => void }) {
+type Props = {
+  joinPayload: {
+    displayName: string; anonId: string; rawTask: string; refinedTask: string;
+  };
+  onLeft: (recap: string) => void;
+};
+
+export function Room({ joinPayload, onLeft }: Props) {
+  const { occupants, connected, reconnecting, leave } = useRoom(joinPayload);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [startedAt] = useState(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setElapsedSec(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [startedAt]);
+
+  async function handleLeave() {
+    const duration = Math.floor((Date.now() - startedAt) / 1000);
+    leave();
+    const text = await fetchRecap(joinPayload.refinedTask, duration, joinPayload.anonId);
+    onLeft(text);
+  }
+
+  const mm = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
+  const ss = String(elapsedSec % 60).padStart(2, "0");
+
   return (
     <main>
-      <h2>The Quiet Room</h2>
-      <p>Sitting as {joinPayload.displayName}. Working on: {joinPayload.refinedTask}</p>
-      <button onClick={() => onLeft("Stub recap")}>Leave</button>
+      <header style={{ display: "flex", justifyContent: "space-between" }}>
+        <h2>The Quiet Room {reconnecting && <small>(reconnecting…)</small>}</h2>
+        <button onClick={handleLeave}>Leave</button>
+      </header>
+      <p>{occupants.length} sitting · session {mm}:{ss}</p>
+      {occupants.length <= 1 && (
+        <p style={{ opacity: 0.7 }}>It's quiet right now. Sit anyway — it still counts.</p>
+      )}
+      <ul style={{ listStyle: "none", padding: 0 }}>
+        {occupants.map((o) => (
+          <li key={o.connectionId} style={{ padding: "12px 0", borderTop: "1px solid var(--rule)" }}>
+            <strong>{o.displayName || "—"}</strong>
+            <span style={{ marginLeft: 12, opacity: 0.6 }}>{o.micOpen ? "● speaking" : ""}</span>
+            <div style={{ opacity: 0.7, fontSize: 14 }}>now: {o.refinedTask}</div>
+          </li>
+        ))}
+      </ul>
+      {!connected && <p>Connecting…</p>}
     </main>
   );
 }

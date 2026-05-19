@@ -1,0 +1,77 @@
+import { useEffect, useRef, useState } from "react";
+import { WS_BASE } from "../constants";
+import type { ClientMessage, Occupant, ServerMessage } from "../types";
+
+type JoinPayload = {
+  displayName: string; anonId: string;
+  rawTask: string; refinedTask: string;
+};
+
+type UseRoomReturn = {
+  occupants: Occupant[];
+  myConnectionId: string | null;
+  connected: boolean;
+  reconnecting: boolean;
+  send: (msg: ClientMessage) => void;
+  leave: () => void;
+};
+
+export function useRoom(join: JoinPayload): UseRoomReturn {
+  const wsRef = useRef<WebSocket | null>(null);
+  const [occupants, setOccupants] = useState<Occupant[]>([]);
+  const [myConnectionId, setMyConnectionId] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const backoffRef = useRef(1_000);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    function open() {
+      const ws = new WebSocket(`${WS_BASE}/ws?room=quiet`);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        setConnected(true); setReconnecting(false); backoffRef.current = 1_000;
+        const ready: ClientMessage & Record<string, unknown> = {
+          type: "ready",
+          ...join,
+        };
+        ws.send(JSON.stringify(ready));
+      };
+
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data as string) as ServerMessage;
+        if (msg.type === "occupants") {
+          setOccupants(msg.list);
+          // Heuristic: my entry is the most recent join with my anonId
+          const mine = msg.list.find((o) => o.anonId === join.anonId);
+          if (mine) setMyConnectionId(mine.connectionId);
+        }
+      };
+
+      ws.onclose = () => {
+        setConnected(false);
+        if (cancelled) return;
+        setReconnecting(true);
+        setTimeout(open, backoffRef.current);
+        backoffRef.current = Math.min(backoffRef.current * 2, 8_000);
+      };
+    }
+
+    open();
+    return () => {
+      cancelled = true;
+      try { wsRef.current?.close(1000, "unmount"); } catch { /* */ }
+    };
+  }, [join.anonId, join.displayName, join.refinedTask]);
+
+  return {
+    occupants, myConnectionId, connected, reconnecting,
+    send: (msg) => wsRef.current?.send(JSON.stringify(msg)),
+    leave: () => {
+      try { wsRef.current?.send(JSON.stringify({ type: "leaving" } satisfies ClientMessage)); } catch { /* */ }
+      try { wsRef.current?.close(1000, "left"); } catch { /* */ }
+    },
+  };
+}
