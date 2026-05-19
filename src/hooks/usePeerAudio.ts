@@ -61,8 +61,10 @@ export function usePeerAudio(opts: {
       };
       // Polite-peer pattern: lower connectionId initiates the offer.
       if (myConnectionId < id && pc.signalingState === "stable") {
-        pc.createOffer().then((offer) => pc.setLocalDescription(offer))
-          .then(() => pc.localDescription && sendSignal(id, pc.localDescription.toJSON()));
+        pc.createOffer()
+          .then((offer) => pc.setLocalDescription(offer))
+          .then(() => pc.localDescription && sendSignal(id, pc.localDescription.toJSON()))
+          .catch((err) => console.warn("offer failed for", id, err));
       }
       // Attach local mic if open
       if (localStreamRef.current) {
@@ -72,7 +74,10 @@ export function usePeerAudio(opts: {
       }
     }
     // Prune remote audios for departed peers
-    setRemotes((rs) => rs.filter((r) => desired.has(r.connectionId)));
+    setRemotes((rs) => {
+      const next = rs.filter((r) => desired.has(r.connectionId));
+      return next.length === rs.length ? rs : next;
+    });
   }, [myConnectionId, occupants, sendSignal]);
 
   // Public: handle a signal arriving from the server.
@@ -81,15 +86,19 @@ export function usePeerAudio(opts: {
     const pc = peersRef.current.get(msg.fromConnectionId);
     if (!pc) return;
     const p: any = msg.payload;
-    if (p && p.type === "offer") {
-      await pc.setRemoteDescription(p);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      if (pc.localDescription) sendSignal(msg.fromConnectionId, pc.localDescription.toJSON());
-    } else if (p && p.type === "answer") {
-      await pc.setRemoteDescription(p);
-    } else if (p && (p.candidate !== undefined)) {
-      try { await pc.addIceCandidate(p); } catch { /* ignore late ICE */ }
+    try {
+      if (p && p.type === "offer") {
+        await pc.setRemoteDescription(p);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        if (pc.localDescription) sendSignal(msg.fromConnectionId, pc.localDescription.toJSON());
+      } else if (p && p.type === "answer") {
+        await pc.setRemoteDescription(p);
+      } else if (p && (p.candidate !== undefined)) {
+        try { await pc.addIceCandidate(p); } catch { /* ignore late ICE */ }
+      }
+    } catch (err) {
+      console.warn("signal handler failed", { from: msg.fromConnectionId, type: p?.type }, err);
     }
   }, [myConnectionId, sendSignal]);
 
