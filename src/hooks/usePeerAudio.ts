@@ -50,6 +50,15 @@ export function usePeerAudio(opts: {
       const pc = createPeerConnection();
       peersRef.current.set(id, pc);
 
+      pc.onnegotiationneeded = async () => {
+        if (pc.signalingState !== "stable") return;
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          if (pc.localDescription) sendSignal(id, pc.localDescription.toJSON());
+        } catch (err) { console.warn("renegotiation failed for", id, err); }
+      };
+
       pc.ontrack = (e) => {
         setRemotes((rs) => {
           if (rs.some((r) => r.connectionId === id)) return rs;
