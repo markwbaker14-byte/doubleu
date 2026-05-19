@@ -16,7 +16,7 @@ type UseRoomReturn = {
   leave: () => void;
 };
 
-export function useRoom(join: JoinPayload): UseRoomReturn {
+export function useRoom(join: JoinPayload, onSignal?: (msg: ServerMessage) => void): UseRoomReturn {
   const wsRef = useRef<WebSocket | null>(null);
   const [occupants, setOccupants] = useState<Occupant[]>([]);
   const [myConnectionId, setMyConnectionId] = useState<string | null>(null);
@@ -55,6 +55,8 @@ export function useRoom(join: JoinPayload): UseRoomReturn {
           // Heuristic: my entry is the most recent join with my anonId
           const mine = msg.list.find((o) => o.anonId === join.anonId);
           if (mine) setMyConnectionId(mine.connectionId);
+        } else if (msg.type === "signal") {
+          onSignal?.(msg);
         }
       };
 

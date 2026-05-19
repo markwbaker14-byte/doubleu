@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRoom } from "../hooks/useRoom";
+import { usePeerAudio } from "../hooks/usePeerAudio";
 import { recap as fetchRecap } from "../lib/api";
+import type { ServerMessage } from "../types";
 
 type Props = {
   joinPayload: {
@@ -10,7 +12,16 @@ type Props = {
 };
 
 export function Room({ joinPayload, onLeft }: Props) {
-  const { occupants, connected, reconnecting, leave } = useRoom(joinPayload);
+  const signalHandlerRef = useRef<((m: ServerMessage) => void) | null>(null);
+  const room = useRoom(joinPayload, (msg) => signalHandlerRef.current?.(msg));
+  const peer = usePeerAudio({
+    myConnectionId: room.myConnectionId,
+    occupants: room.occupants,
+    sendSignal: (toConnectionId, payload) => room.send({ type: "signal", toConnectionId, payload }),
+  });
+
+  useEffect(() => { signalHandlerRef.current = peer.handleIncomingSignal; }, [peer.handleIncomingSignal]);
+
   const [elapsedSec, setElapsedSec] = useState(0);
   const [startedAt] = useState(Date.now());
 
@@ -21,7 +32,7 @@ export function Room({ joinPayload, onLeft }: Props) {
 
   async function handleLeave() {
     const duration = Math.floor((Date.now() - startedAt) / 1000);
-    leave();
+    room.leave();
     const text = await fetchRecap(joinPayload.refinedTask, duration, joinPayload.anonId);
     onLeft(text);
   }
@@ -32,15 +43,15 @@ export function Room({ joinPayload, onLeft }: Props) {
   return (
     <main>
       <header style={{ display: "flex", justifyContent: "space-between" }}>
-        <h2>The Quiet Room {reconnecting && <small>(reconnecting…)</small>}</h2>
+        <h2>The Quiet Room {room.reconnecting && <small>(reconnecting…)</small>}</h2>
         <button onClick={handleLeave}>Leave</button>
       </header>
-      <p>{occupants.length} sitting · session {mm}:{ss}</p>
-      {occupants.length <= 1 && (
+      <p>{room.occupants.length} sitting · session {mm}:{ss}</p>
+      {room.occupants.length <= 1 && (
         <p style={{ opacity: 0.7 }}>It's quiet right now. Sit anyway — it still counts.</p>
       )}
       <ul style={{ listStyle: "none", padding: 0 }}>
-        {occupants.map((o) => (
+        {room.occupants.map((o) => (
           <li key={o.connectionId} style={{ padding: "12px 0", borderTop: "1px solid var(--rule)" }}>
             <strong>{o.displayName || "—"}</strong>
             <span style={{ marginLeft: 12, opacity: 0.6 }}>{o.micOpen ? "● speaking" : ""}</span>
@@ -48,7 +59,15 @@ export function Room({ joinPayload, onLeft }: Props) {
           </li>
         ))}
       </ul>
-      {!connected && <p>Connecting…</p>}
+      {peer.remotes.map((r) => (
+        <audio key={r.connectionId} autoPlay
+          ref={(el) => { if (el && el.srcObject !== r.stream) el.srcObject = r.stream; }}
+        />
+      ))}
+      <button onClick={peer.micState === "open" ? peer.closeMic : peer.openMic}>
+        {peer.micState === "open" ? "Mute" : peer.micState === "denied" ? "Mic denied — listen only" : "Open mic"}
+      </button>
+      {!room.connected && <p>Connecting…</p>}
     </main>
   );
 }
