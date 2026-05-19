@@ -32,6 +32,11 @@ export class QuietRoom {
     const [client, server] = Object.values(pair);
     server.accept();
 
+    const hbInterval = setInterval(() => {
+      try { server.send(JSON.stringify({ type: "heartbeat" })); } catch { /* */ }
+    }, 30_000);
+    server.addEventListener("close", () => clearInterval(hbInterval));
+
     const connectionId = crypto.randomUUID();
     const now = Date.now();
     const occupant: Occupant = {

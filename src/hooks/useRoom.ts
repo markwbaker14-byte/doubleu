@@ -32,6 +32,7 @@ export function useRoom(join: JoinPayload): UseRoomReturn {
       if (cancelled) return;
       const ws = new WebSocket(`${WS_BASE}/ws?room=quiet`);
       wsRef.current = ws;
+      let keepalive: ReturnType<typeof setInterval> | null = null;
 
       ws.onopen = () => {
         setConnected(true); setReconnecting(false); backoffRef.current = 1_000;
@@ -40,6 +41,11 @@ export function useRoom(join: JoinPayload): UseRoomReturn {
           ...join,
         };
         ws.send(JSON.stringify(ready));
+        keepalive = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            try { ws.send(JSON.stringify({ type: "mic", open: false })); } catch { /* */ }
+          }
+        }, 25_000);
       };
 
       ws.onmessage = (e) => {
@@ -53,6 +59,7 @@ export function useRoom(join: JoinPayload): UseRoomReturn {
       };
 
       ws.onclose = () => {
+        if (keepalive !== null) { clearInterval(keepalive); keepalive = null; }
         setConnected(false);
         if (cancelled) return;
         setReconnecting(true);
