@@ -28,3 +28,6 @@ dist-ssr
 .env.local
 .wrangler/
 .dev.vars
+
+# Test artifacts
+test-results/
